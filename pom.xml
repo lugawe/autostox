@@ -22,9 +22,9 @@
         <project.encoding>UTF-8</project.encoding>
         <java.version>25</java.version>
         <!-- dependencies -->
-        <quarkus.version>3.40.1.2</quarkus.version>
-        <quarkus-mcp-server.version>2.1.0</quarkus-mcp-server.version>
-        <alpaca-java.version>0.2.0</alpaca-java.version>
+        <quarkus.version>4.0.1</quarkus.version>
+        <quarkus-mcp-server.version>3.0.0.Alpha1</quarkus-mcp-server.version>
+        <alpaca-java.version>0.2.1</alpaca-java.version>
         <!-- code style -->
         <spotless-maven-plugin.version>3.12.0</spotless-maven-plugin.version>
         <!-- maven plugins -->
