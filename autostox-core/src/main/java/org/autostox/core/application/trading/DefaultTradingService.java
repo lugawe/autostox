@@ -5,11 +5,11 @@ import java.util.Objects;
 import java.util.UUID;
 import java.util.concurrent.Flow;
 
-import org.autostox.core.domain.account.Account;
-import org.autostox.core.domain.account.event.AccountRetrievedEvent;
 import org.autostox.core.domain.exception.OrderRejectedException;
 import org.autostox.core.domain.trading.Fill;
 import org.autostox.core.domain.trading.Order;
+import org.autostox.core.domain.trading.account.Account;
+import org.autostox.core.domain.trading.event.AccountRetrievedEvent;
 import org.autostox.core.domain.trading.event.FillStreamEndedEvent;
 import org.autostox.core.domain.trading.event.FillStreamItemEvent;
 import org.autostox.core.domain.trading.event.FillStreamStartedEvent;

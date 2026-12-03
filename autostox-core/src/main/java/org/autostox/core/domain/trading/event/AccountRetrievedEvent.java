@@ -1,11 +1,11 @@
-package org.autostox.core.domain.account.event;
+package org.autostox.core.domain.trading.event;
 
 import java.time.Instant;
 import java.util.Objects;
 import java.util.UUID;
 
-import org.autostox.core.domain.account.Account;
 import org.autostox.core.domain.event.DomainEvent;
+import org.autostox.core.domain.trading.account.Account;
 
 /**
  * The trading account was retrieved.

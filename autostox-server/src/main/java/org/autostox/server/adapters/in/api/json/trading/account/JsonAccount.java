@@ -1,4 +1,4 @@
-package org.autostox.server.adapters.in.api.json.account;
+package org.autostox.server.adapters.in.api.json.trading.account;
 
 import java.math.BigDecimal;
 import java.util.List;

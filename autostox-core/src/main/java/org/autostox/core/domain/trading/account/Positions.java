@@ -1,4 +1,4 @@
-package org.autostox.core.domain.account;
+package org.autostox.core.domain.trading.account;
 
 import java.math.BigDecimal;
 import java.util.Map;
