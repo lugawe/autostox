@@ -55,7 +55,7 @@ public class JsonConverter {
 
         JsonQuote result = new JsonQuote();
 
-        result.setTimestamp(quote.timestamp());
+        result.setTimestamp(quote.timestamp().getEpochSecond());
         result.setSymbol(quote.symbol().value());
         result.setCurrency(toJsonCurrency(quote.currency()));
         result.setPrice(quote.price());
@@ -103,7 +103,7 @@ public class JsonConverter {
 
         JsonCandle result = new JsonCandle();
 
-        result.setTimestamp(candle.timestamp());
+        result.setTimestamp(candle.timestamp().getEpochSecond());
         result.setOpen(candle.open());
         result.setHigh(candle.high());
         result.setLow(candle.low());

@@ -1,5 +1,6 @@
 package org.autostox.server.adapters.out.marketdata;
 
+import java.time.Instant;
 import java.time.OffsetDateTime;
 
 import jakarta.enterprise.context.ApplicationScoped;
@@ -44,7 +45,7 @@ public class AlpacaMarketDataProvider implements MarketDataProvider {
     }
 
     private static Quote applyTrade(Quote quote, StockTrade trade) {
-        long timestamp = OffsetDateTime.parse(trade.timestamp()).toEpochSecond();
+        Instant timestamp = OffsetDateTime.parse(trade.timestamp()).toInstant();
         return quote.updatePrice(timestamp, trade.price(), quote.volume() + trade.size());
     }
 }
