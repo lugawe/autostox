@@ -6,15 +6,21 @@ import java.util.UUID;
 import java.util.concurrent.Flow;
 
 import org.autostox.core.domain.account.Account;
+import org.autostox.core.domain.account.event.AccountRetrievedEvent;
 import org.autostox.core.domain.exception.OrderRejectedException;
 import org.autostox.core.domain.trading.Fill;
 import org.autostox.core.domain.trading.Order;
+import org.autostox.core.domain.trading.event.FillStreamEndedEvent;
+import org.autostox.core.domain.trading.event.FillStreamItemEvent;
+import org.autostox.core.domain.trading.event.FillStreamStartedEvent;
 import org.autostox.core.domain.trading.event.OrderRejectedEvent;
 import org.autostox.core.domain.trading.event.OrderSubmittedEvent;
 import org.autostox.core.ports.in.trading.TradingService;
 import org.autostox.core.ports.out.event.EventPublisher;
 import org.autostox.core.ports.out.logging.Logger;
 import org.autostox.core.ports.out.trading.Broker;
+import org.autostox.core.util.publisher.PublisherListener;
+import org.autostox.core.util.publisher.Publishers;
 
 public final class DefaultTradingService implements TradingService {
 
@@ -36,7 +42,11 @@ public final class DefaultTradingService implements TradingService {
 
         logger.debug("getAccount");
 
-        return broker.getAccount();
+        Account account = broker.getAccount();
+
+        eventPublisher.publish(new AccountRetrievedEvent(UUID.randomUUID(), clock.instant(), account));
+
+        return account;
     }
 
     @Override
@@ -44,7 +54,24 @@ public final class DefaultTradingService implements TradingService {
 
         logger.debug("fills");
 
-        return broker.fills();
+        Flow.Publisher<Fill> publisher = broker.fills();
+        return Publishers.tap(publisher, new PublisherListener<>() {
+
+            @Override
+            public void onStart() {
+                eventPublisher.publish(new FillStreamStartedEvent(UUID.randomUUID(), clock.instant()));
+            }
+
+            @Override
+            public void onItem(Fill fill) {
+                eventPublisher.publish(new FillStreamItemEvent(UUID.randomUUID(), clock.instant(), fill));
+            }
+
+            @Override
+            public void onEnd(Throwable error) {
+                eventPublisher.publish(new FillStreamEndedEvent(UUID.randomUUID(), clock.instant(), error));
+            }
+        });
     }
 
     @Override
@@ -55,7 +82,7 @@ public final class DefaultTradingService implements TradingService {
         try {
             broker.submitOrder(order);
         } catch (OrderRejectedException e) {
-            eventPublisher.publish(new OrderRejectedEvent(UUID.randomUUID(), clock.instant(), order, e.getMessage()));
+            eventPublisher.publish(new OrderRejectedEvent(UUID.randomUUID(), clock.instant(), order, e.reason()));
             throw e;
         }
 
