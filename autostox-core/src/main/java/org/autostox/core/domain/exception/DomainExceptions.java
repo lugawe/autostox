@@ -3,6 +3,7 @@ package org.autostox.core.domain.exception;
 import org.autostox.core.domain.instrument.Symbol;
 import org.autostox.core.domain.marketdata.CandleQuery;
 import org.autostox.core.domain.money.Currency;
+import org.autostox.core.domain.trading.Order;
 
 public final class DomainExceptions {
 
@@ -28,5 +29,9 @@ public final class DomainExceptions {
 
     public static NotFoundException createExchangeRateNotFound(Currency from, Currency to) {
         return new NotFoundException("Exchange rate not found: " + from + "/" + to);
+    }
+
+    public static OrderRejectedException createOrderRejected(Order order, String reason, Throwable cause) {
+        return new OrderRejectedException("Order " + order.id() + " rejected: " + reason, cause);
     }
 }
