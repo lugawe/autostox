@@ -7,7 +7,7 @@ import org.autostox.core.domain.instrument.Symbol;
 /**
  * Instruction to buy or sell an instrument.
  */
-public sealed interface Order permits MarketOrder {
+public sealed interface Order permits MarketOrder, LimitOrder {
 
     /**
      * @return identifier assigned by the caller, referenced by the resulting {@link Fill}s
