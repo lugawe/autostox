@@ -4,27 +4,23 @@ import java.time.LocalDate;
 import java.time.OffsetDateTime;
 import java.time.ZoneOffset;
 import java.util.List;
-import java.util.concurrent.Callable;
 
 import jakarta.annotation.PreDestroy;
 import jakarta.inject.Inject;
 import jakarta.inject.Singleton;
 
-import org.autostox.core.CoreException;
 import org.autostox.core.domain.exception.DomainExceptions;
 import org.autostox.core.domain.instrument.Instrument;
 import org.autostox.core.domain.instrument.Symbol;
 import org.autostox.core.domain.marketdata.CandleQuery;
 import org.autostox.core.domain.marketdata.CandleSeries;
 import org.autostox.core.domain.marketdata.Quote;
-import org.autostox.core.ports.out.ProviderException;
 import org.autostox.server.adapters.out.alpaca.converter.AlpacaConverter;
 
 import io.quarkus.cache.CacheResult;
 import io.smallrye.mutiny.Multi;
 import markets.alpaca.client.AlpacaCredentials;
 import markets.alpaca.client.openapi.data.api.StockApi;
-import markets.alpaca.client.openapi.data.http.ApiException;
 import markets.alpaca.client.openapi.data.model.Sort;
 import markets.alpaca.client.openapi.data.model.StockAdjustment;
 import markets.alpaca.client.openapi.data.model.StockBar;
@@ -40,9 +36,9 @@ import org.slf4j.Logger;
 import org.slf4j.LoggerFactory;
 
 @Singleton
-public class AlpacaClient {
+public class AlpacaMarketDataClient {
 
-    private static final Logger log = LoggerFactory.getLogger(AlpacaClient.class);
+    private static final Logger log = LoggerFactory.getLogger(AlpacaMarketDataClient.class);
 
     /** Alpaca's historical market data starts in 2016. */
     private static final LocalDate EARLIEST_DATA = LocalDate.of(2016, 1, 1);
@@ -55,7 +51,7 @@ public class AlpacaClient {
     private final AlpacaPriceStream priceStream;
 
     @Inject
-    public AlpacaClient(
+    public AlpacaMarketDataClient(
             AlpacaConverter alpacaConverter,
             AssetsApi assets,
             StockApi stocks,
@@ -80,7 +76,8 @@ public class AlpacaClient {
     @CacheResult(cacheName = "instruments")
     public List<Instrument> getInstruments() {
         log.info("Alpaca API: Request assets");
-        List<Assets> result = call(() -> assets.getV2Assets("active", AssetClass.US_EQUITY.getValue(), null, null));
+        List<Assets> result =
+                AlpacaCalls.call(() -> assets.getV2Assets("active", AssetClass.US_EQUITY.getValue(), null, null));
         return result.stream().<Instrument>map(alpacaConverter::toAsset).toList();
     }
 
@@ -98,7 +95,7 @@ public class AlpacaClient {
     public Quote getQuote(Symbol symbol) {
         log.info("Alpaca API: Request quote {}", symbol);
         StockSnapshotsRespSingle snapshot =
-                call(symbol, () -> stocks.stockSnapshotSingle(symbol.value(), latestFeed, null, null));
+                AlpacaCalls.call(symbol, () -> stocks.stockSnapshotSingle(symbol.value(), latestFeed, null, null));
         return alpacaConverter.toQuote(symbol, snapshot);
     }
 
@@ -113,7 +110,7 @@ public class AlpacaClient {
         OffsetDateTime start = startOfDay(query.start() != null ? query.start() : EARLIEST_DATA);
         OffsetDateTime end = query.end() != null ? startOfDay(query.end().plusDays(1)) : null;
 
-        List<StockBar> bars = call(symbol, () -> {
+        List<StockBar> bars = AlpacaCalls.call(symbol, () -> {
             try {
                 return stocks.stockBarSingle(
                                 symbol.value(),
@@ -143,29 +140,5 @@ public class AlpacaClient {
 
     private static OffsetDateTime startOfDay(LocalDate date) {
         return date.atStartOfDay().atOffset(ZoneOffset.UTC);
-    }
-
-    private static <T> T call(Symbol symbol, Callable<T> call) {
-        return call(() -> {
-            try {
-                return call.call();
-            } catch (ApiException e) {
-                if (e.getCode() == 404) {
-                    throw DomainExceptions.createSymbolNotFound(symbol);
-                }
-                throw e;
-            }
-        });
-    }
-
-    private static <T> T call(Callable<T> call) {
-        try {
-            return call.call();
-        } catch (CoreException e) {
-            throw e;
-        } catch (Exception e) {
-            log.error("Alpaca API: Request failed: {}", e.getMessage());
-            throw new ProviderException("Alpaca API request failed", e);
-        }
     }
 }
