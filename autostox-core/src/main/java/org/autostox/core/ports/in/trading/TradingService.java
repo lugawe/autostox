@@ -10,7 +10,7 @@ public interface TradingService {
 
     Account getAccount();
 
-    Flow.Publisher<Fill> fills();
-
     void submitOrder(Order order);
+
+    Flow.Publisher<Fill> fills();
 }

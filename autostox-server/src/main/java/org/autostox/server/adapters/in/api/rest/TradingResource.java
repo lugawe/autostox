@@ -35,6 +35,14 @@ public class TradingResource {
         return jsonTradingService.getAccount();
     }
 
+    @POST
+    @Path("/orders")
+    @ResponseStatus(202)
+    public JsonOrder submitOrder(JsonOrder order) {
+
+        return jsonTradingService.submitOrder(order);
+    }
+
     @GET
     @Path("/fills/stream")
     @Produces(MediaType.SERVER_SENT_EVENTS)
@@ -43,13 +51,5 @@ public class TradingResource {
     public Multi<JsonFill> streamFills() {
 
         return jsonTradingService.fills();
-    }
-
-    @POST
-    @Path("/orders")
-    @ResponseStatus(202)
-    public JsonOrder submitOrder(JsonOrder order) {
-
-        return jsonTradingService.submitOrder(order);
     }
 }

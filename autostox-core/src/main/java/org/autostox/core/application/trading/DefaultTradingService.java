@@ -50,6 +50,21 @@ public final class DefaultTradingService implements TradingService {
     }
 
     @Override
+    public void submitOrder(Order order) {
+
+        logger.debug("submitOrder {}", order);
+
+        try {
+            broker.submitOrder(order);
+        } catch (OrderRejectedException e) {
+            eventPublisher.publish(new OrderRejectedEvent(UUID.randomUUID(), clock.instant(), order, e.reason()));
+            throw e;
+        }
+
+        eventPublisher.publish(new OrderSubmittedEvent(UUID.randomUUID(), clock.instant(), order));
+    }
+
+    @Override
     public Flow.Publisher<Fill> fills() {
 
         logger.debug("fills");
@@ -72,21 +87,6 @@ public final class DefaultTradingService implements TradingService {
                 eventPublisher.publish(new FillStreamEndedEvent(UUID.randomUUID(), clock.instant(), error));
             }
         });
-    }
-
-    @Override
-    public void submitOrder(Order order) {
-
-        logger.debug("submitOrder {}", order);
-
-        try {
-            broker.submitOrder(order);
-        } catch (OrderRejectedException e) {
-            eventPublisher.publish(new OrderRejectedEvent(UUID.randomUUID(), clock.instant(), order, e.reason()));
-            throw e;
-        }
-
-        eventPublisher.publish(new OrderSubmittedEvent(UUID.randomUUID(), clock.instant(), order));
     }
 
     private void watchFills() {

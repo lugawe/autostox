@@ -28,13 +28,13 @@ public class JsonTradingService {
         return jsonConverter.toJsonAccount(tradingService.getAccount());
     }
 
-    public Multi<JsonFill> fills() {
-        return Multi.createFrom().publisher(tradingService.fills()).map(jsonConverter::toJsonFill);
-    }
-
     public JsonOrder submitOrder(JsonOrder order) {
         Order o = jsonConverter.toOrder(order);
         tradingService.submitOrder(o);
         return jsonConverter.toJsonOrder(o);
+    }
+
+    public Multi<JsonFill> fills() {
+        return Multi.createFrom().publisher(tradingService.fills()).map(jsonConverter::toJsonFill);
     }
 }
