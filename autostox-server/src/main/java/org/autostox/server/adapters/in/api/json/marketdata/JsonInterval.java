@@ -8,5 +8,7 @@ public enum JsonInterval {
     MINUTES_5,
     HOURS_1,
     DAYS_1,
-    WEEKS_1
+    WEEKS_1,
+    MONTHS_1,
+    MONTHS_3
 }

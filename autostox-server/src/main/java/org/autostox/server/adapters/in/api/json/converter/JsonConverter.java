@@ -121,6 +121,8 @@ public class JsonConverter {
             case HOURS_1 -> Interval.HOURS_1;
             case DAYS_1 -> Interval.DAYS_1;
             case WEEKS_1 -> Interval.WEEKS_1;
+            case MONTHS_1 -> Interval.MONTHS_1;
+            case MONTHS_3 -> Interval.MONTHS_3;
         };
     }
 
@@ -131,6 +133,8 @@ public class JsonConverter {
             case HOURS_1 -> JsonInterval.HOURS_1;
             case DAYS_1 -> JsonInterval.DAYS_1;
             case WEEKS_1 -> JsonInterval.WEEKS_1;
+            case MONTHS_1 -> JsonInterval.MONTHS_1;
+            case MONTHS_3 -> JsonInterval.MONTHS_3;
         };
     }
 
