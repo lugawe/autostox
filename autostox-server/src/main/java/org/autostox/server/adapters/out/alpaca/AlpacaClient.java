@@ -98,7 +98,7 @@ public class AlpacaClient {
     public Quote getQuote(Symbol symbol) {
         log.info("Alpaca API: Request quote {}", symbol);
         StockSnapshotsRespSingle snapshot =
-                call(symbol, () -> stocks.stockSnapshotSingle(symbol.value(), latestFeed, null));
+                call(symbol, () -> stocks.stockSnapshotSingle(symbol.value(), latestFeed, null, null));
         return alpacaConverter.toQuote(symbol, snapshot);
     }
 
@@ -124,6 +124,7 @@ public class AlpacaClient {
                                 List.of(StockAdjustment.SPLIT),
                                 null,
                                 historicalFeed,
+                                null,
                                 null,
                                 null,
                                 Sort.DESC)
