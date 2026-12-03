@@ -1,8 +1,5 @@
 package org.autostox.server.adapters.out.marketdata;
 
-import java.time.Instant;
-import java.time.OffsetDateTime;
-
 import jakarta.enterprise.context.ApplicationScoped;
 import jakarta.inject.Inject;
 
@@ -11,18 +8,20 @@ import org.autostox.core.domain.marketdata.CandleQuery;
 import org.autostox.core.domain.marketdata.CandleSeries;
 import org.autostox.core.domain.marketdata.Quote;
 import org.autostox.core.ports.out.marketdata.MarketDataProvider;
-import org.autostox.server.adapters.out.alpaca.AlpacaClient;
+import org.autostox.server.adapters.out.alpaca.AlpacaMarketDataClient;
+import org.autostox.server.adapters.out.alpaca.converter.AlpacaConverter;
 
 import io.smallrye.mutiny.Multi;
-import markets.alpaca.client.ws.model.StockTrade;
 
 @ApplicationScoped
 public class AlpacaMarketDataProvider implements MarketDataProvider {
 
-    private final AlpacaClient client;
+    private final AlpacaConverter converter;
+    private final AlpacaMarketDataClient client;
 
     @Inject
-    public AlpacaMarketDataProvider(AlpacaClient client) {
+    public AlpacaMarketDataProvider(AlpacaConverter converter, AlpacaMarketDataClient client) {
+        this.converter = converter;
         this.client = client;
     }
 
@@ -41,11 +40,6 @@ public class AlpacaMarketDataProvider implements MarketDataProvider {
     @Override
     public Multi<Quote> streamQuotes(Symbol symbol) {
         Quote quote = client.getQuote(symbol);
-        return client.streamTrades(symbol).onItem().scan(() -> quote, AlpacaMarketDataProvider::applyTrade);
-    }
-
-    private static Quote applyTrade(Quote quote, StockTrade trade) {
-        Instant timestamp = OffsetDateTime.parse(trade.timestamp()).toInstant();
-        return quote.updatePrice(timestamp, trade.price(), quote.volume() + trade.size());
+        return client.streamTrades(symbol).onItem().scan(() -> quote, converter::applyTrade);
     }
 }

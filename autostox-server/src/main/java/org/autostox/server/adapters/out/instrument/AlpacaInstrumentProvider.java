@@ -7,15 +7,15 @@ import jakarta.inject.Inject;
 
 import org.autostox.core.domain.instrument.Instrument;
 import org.autostox.core.ports.out.instrument.InstrumentProvider;
-import org.autostox.server.adapters.out.alpaca.AlpacaClient;
+import org.autostox.server.adapters.out.alpaca.AlpacaTradingClient;
 
 @ApplicationScoped
 public class AlpacaInstrumentProvider implements InstrumentProvider {
 
-    private final AlpacaClient client;
+    private final AlpacaTradingClient client;
 
     @Inject
-    public AlpacaInstrumentProvider(AlpacaClient client) {
+    public AlpacaInstrumentProvider(AlpacaTradingClient client) {
         this.client = client;
     }
 

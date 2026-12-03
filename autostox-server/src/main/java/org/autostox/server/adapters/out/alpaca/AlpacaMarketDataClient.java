@@ -10,7 +10,6 @@ import jakarta.inject.Inject;
 import jakarta.inject.Singleton;
 
 import org.autostox.core.domain.exception.DomainExceptions;
-import org.autostox.core.domain.instrument.Instrument;
 import org.autostox.core.domain.instrument.Symbol;
 import org.autostox.core.domain.marketdata.CandleQuery;
 import org.autostox.core.domain.marketdata.CandleSeries;
@@ -27,9 +26,6 @@ import markets.alpaca.client.openapi.data.model.StockBar;
 import markets.alpaca.client.openapi.data.model.StockHistoricalFeed;
 import markets.alpaca.client.openapi.data.model.StockLatestFeed;
 import markets.alpaca.client.openapi.data.model.StockSnapshotsRespSingle;
-import markets.alpaca.client.openapi.trading.api.AssetsApi;
-import markets.alpaca.client.openapi.trading.model.AssetClass;
-import markets.alpaca.client.openapi.trading.model.Assets;
 import markets.alpaca.client.ws.StockSource;
 import markets.alpaca.client.ws.model.StockTrade;
 import org.slf4j.Logger;
@@ -44,7 +40,6 @@ public class AlpacaMarketDataClient {
     private static final LocalDate EARLIEST_DATA = LocalDate.of(2016, 1, 1);
 
     private final AlpacaConverter alpacaConverter;
-    private final AssetsApi assets;
     private final StockApi stocks;
     private final StockHistoricalFeed historicalFeed;
     private final StockLatestFeed latestFeed;
@@ -53,7 +48,6 @@ public class AlpacaMarketDataClient {
     @Inject
     public AlpacaMarketDataClient(
             AlpacaConverter alpacaConverter,
-            AssetsApi assets,
             StockApi stocks,
             StockHistoricalFeed historicalFeed,
             StockLatestFeed latestFeed,
@@ -61,7 +55,6 @@ public class AlpacaMarketDataClient {
             StockSource stockSource) {
 
         this.alpacaConverter = alpacaConverter;
-        this.assets = assets;
         this.stocks = stocks;
         this.historicalFeed = historicalFeed;
         this.latestFeed = latestFeed;
@@ -71,14 +64,6 @@ public class AlpacaMarketDataClient {
     @PreDestroy
     public void disconnect() {
         this.priceStream.disconnect();
-    }
-
-    @CacheResult(cacheName = "instruments")
-    public List<Instrument> getInstruments() {
-        log.info("Alpaca API: Request assets");
-        List<Assets> result =
-                AlpacaCalls.call(() -> assets.getV2Assets("active", AssetClass.US_EQUITY.getValue(), null, null));
-        return result.stream().<Instrument>map(alpacaConverter::toAsset).toList();
     }
 
     @CacheResult(cacheName = "candles")
