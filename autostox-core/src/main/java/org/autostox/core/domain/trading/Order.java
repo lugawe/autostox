@@ -10,6 +10,11 @@ import org.autostox.core.domain.instrument.Symbol;
 public sealed interface Order permits MarketOrder {
 
     /**
+     * @return identifier assigned by the caller, referenced by the resulting {@link Fill}s
+     */
+    OrderId id();
+
+    /**
      * @return ticker symbol, e.g. {@code AAPL}
      */
     Symbol symbol();

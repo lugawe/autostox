@@ -2,6 +2,7 @@ package org.autostox.core.domain.marketdata;
 
 import java.math.BigDecimal;
 import java.math.RoundingMode;
+import java.time.Instant;
 import java.util.Objects;
 import java.util.function.Function;
 
@@ -24,7 +25,7 @@ import org.autostox.core.domain.money.Currency;
  * @param volume number of units traded on the current trading day
  */
 public record Quote(
-        long timestamp,
+        Instant timestamp,
         Symbol symbol,
         Currency currency,
         BigDecimal price,
@@ -36,7 +37,7 @@ public record Quote(
         BigDecimal percentChange,
         long volume) {
 
-    public Quote updatePrice(long timestamp, BigDecimal price, long volume) {
+    public Quote updatePrice(Instant timestamp, BigDecimal price, long volume) {
 
         BigDecimal change = price.subtract(previousClose);
         BigDecimal percentChange =

@@ -1,6 +1,7 @@
 package org.autostox.core.domain.marketdata;
 
 import java.math.BigDecimal;
+import java.time.Instant;
 import java.util.function.Function;
 
 /**
@@ -14,7 +15,8 @@ import java.util.function.Function;
  * @param close last traded price in the period
  * @param volume number of units traded in the period
  */
-public record Candle(long timestamp, BigDecimal open, BigDecimal high, BigDecimal low, BigDecimal close, long volume) {
+public record Candle(
+        Instant timestamp, BigDecimal open, BigDecimal high, BigDecimal low, BigDecimal close, long volume) {
 
     public Direction getDirection() {
         int compared = close.compareTo(open);
