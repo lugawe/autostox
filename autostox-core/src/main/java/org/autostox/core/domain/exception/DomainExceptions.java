@@ -31,7 +31,7 @@ public final class DomainExceptions {
         return new NotFoundException("Exchange rate not found: " + from + "/" + to);
     }
 
-    public static OrderRejectedException createOrderRejected(Order order, String reason, Throwable cause) {
-        return new OrderRejectedException("Order " + order.id() + " rejected: " + reason, cause);
+    public static OrderRejectedException createOrderRejected(Order order, Throwable cause, String reason) {
+        return new OrderRejectedException("Order " + order.id() + " rejected: " + reason, cause, reason);
     }
 }

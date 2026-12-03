@@ -4,19 +4,18 @@ import org.autostox.core.CoreException;
 
 public class OrderRejectedException extends CoreException {
 
-    public OrderRejectedException() {
-        super();
-    }
+    private final String reason;
 
     public OrderRejectedException(String message) {
-        super(message);
+        this(message, null, message);
     }
 
-    public OrderRejectedException(String message, Throwable t) {
+    public OrderRejectedException(String message, Throwable t, String reason) {
         super(message, t);
+        this.reason = reason;
     }
 
-    public OrderRejectedException(Throwable t) {
-        super(t);
+    public String reason() {
+        return reason;
     }
 }
