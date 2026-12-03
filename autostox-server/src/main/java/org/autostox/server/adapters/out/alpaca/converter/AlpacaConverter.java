@@ -39,6 +39,8 @@ public class AlpacaConverter {
             case HOURS_1 -> "1Hour";
             case DAYS_1 -> "1Day";
             case WEEKS_1 -> "1Week";
+            case MONTHS_1 -> "1Month";
+            case MONTHS_3 -> "3Month";
         };
     }
 
