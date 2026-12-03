@@ -14,10 +14,11 @@ import org.eclipse.microprofile.openapi.annotations.media.Schema;
         discriminatorProperty = "type",
         discriminatorMapping = {
             @DiscriminatorMapping(value = "MARKET", schema = JsonMarketOrder.class),
+            @DiscriminatorMapping(value = "LIMIT", schema = JsonLimitOrder.class),
         })
 @JsonIgnoreProperties(ignoreUnknown = true)
 @JsonTypeInfo(use = JsonTypeInfo.Id.NAME, property = "type")
-@JsonSubTypes({@JsonSubTypes.Type(JsonMarketOrder.class)})
+@JsonSubTypes({@JsonSubTypes.Type(JsonMarketOrder.class), @JsonSubTypes.Type(JsonLimitOrder.class)})
 public abstract class JsonOrder {
 
     @Schema(description = "Order ID, generated if missing", examples = "2f1c0f0e-8d7b-4c55-9a51-3e6f0b1d2a77")
