@@ -5,16 +5,26 @@ import java.math.BigDecimal;
 import jakarta.enterprise.context.ApplicationScoped;
 import jakarta.inject.Inject;
 
+import org.autostox.core.domain.exception.ValidationException;
 import org.autostox.core.domain.instrument.Asset;
 import org.autostox.core.domain.instrument.Etf;
 import org.autostox.core.domain.instrument.Instrument;
 import org.autostox.core.domain.instrument.Stock;
+import org.autostox.core.domain.instrument.Symbol;
 import org.autostox.core.domain.marketdata.Candle;
 import org.autostox.core.domain.marketdata.CandleSeries;
 import org.autostox.core.domain.marketdata.Direction;
 import org.autostox.core.domain.marketdata.Interval;
 import org.autostox.core.domain.marketdata.Quote;
 import org.autostox.core.domain.money.Currency;
+import org.autostox.core.domain.trading.Fill;
+import org.autostox.core.domain.trading.LimitOrder;
+import org.autostox.core.domain.trading.MarketOrder;
+import org.autostox.core.domain.trading.Order;
+import org.autostox.core.domain.trading.OrderId;
+import org.autostox.core.domain.trading.Side;
+import org.autostox.core.domain.trading.account.Account;
+import org.autostox.core.domain.trading.account.Position;
 import org.autostox.server.adapters.in.api.json.error.JsonError;
 import org.autostox.server.adapters.in.api.json.instrument.JsonAsset;
 import org.autostox.server.adapters.in.api.json.instrument.JsonEtf;
@@ -27,6 +37,13 @@ import org.autostox.server.adapters.in.api.json.marketdata.JsonInterval;
 import org.autostox.server.adapters.in.api.json.marketdata.JsonQuote;
 import org.autostox.server.adapters.in.api.json.money.JsonCurrency;
 import org.autostox.server.adapters.in.api.json.money.JsonExchangeRate;
+import org.autostox.server.adapters.in.api.json.trading.JsonFill;
+import org.autostox.server.adapters.in.api.json.trading.JsonLimitOrder;
+import org.autostox.server.adapters.in.api.json.trading.JsonMarketOrder;
+import org.autostox.server.adapters.in.api.json.trading.JsonOrder;
+import org.autostox.server.adapters.in.api.json.trading.JsonSide;
+import org.autostox.server.adapters.in.api.json.trading.account.JsonAccount;
+import org.autostox.server.adapters.in.api.json.trading.account.JsonPosition;
 
 @ApplicationScoped
 public class JsonConverter {
@@ -114,6 +131,77 @@ public class JsonConverter {
         return result;
     }
 
+    public JsonAccount toJsonAccount(Account account) {
+
+        JsonAccount result = new JsonAccount();
+
+        result.setCash(account.cash());
+        result.setPositions(account.positions().bySymbol().values().stream()
+                .map(this::toJsonPosition)
+                .toList());
+
+        return result;
+    }
+
+    public JsonPosition toJsonPosition(Position position) {
+
+        JsonPosition result = new JsonPosition();
+
+        result.setSymbol(position.symbol().value());
+        result.setQuantity(position.quantity());
+        result.setAveragePrice(position.averagePrice());
+
+        return result;
+    }
+
+    public Order toOrder(JsonOrder order) {
+
+        OrderId id = order.getId() != null ? new OrderId(order.getId()) : OrderId.random();
+        Symbol symbol = order.getSymbol() != null ? new Symbol(order.getSymbol()) : null;
+        Side side = order.getSide() != null ? toSide(order.getSide()) : null;
+
+        return switch (order) {
+            case JsonMarketOrder _ -> new MarketOrder(id, symbol, side, order.getQuantity());
+            case JsonLimitOrder limit -> new LimitOrder(id, symbol, side, order.getQuantity(), limit.getLimitPrice());
+            default ->
+                throw new ValidationException(
+                        "Unsupported order type: " + order.getClass().getSimpleName());
+        };
+    }
+
+    public JsonOrder toJsonOrder(Order order) {
+
+        JsonOrder result = switch (order) {
+            case MarketOrder _ -> new JsonMarketOrder();
+            case LimitOrder limit -> {
+                JsonLimitOrder json = new JsonLimitOrder();
+                json.setLimitPrice(limit.limitPrice());
+                yield json;
+            }
+        };
+
+        result.setId(order.id().value());
+        result.setSymbol(order.symbol().value());
+        result.setSide(toJsonSide(order.side()));
+        result.setQuantity(order.quantity());
+
+        return result;
+    }
+
+    public JsonFill toJsonFill(Fill fill) {
+
+        JsonFill result = new JsonFill();
+
+        result.setTimestamp(fill.timestamp().getEpochSecond());
+        result.setOrderId(fill.orderId().value());
+        result.setSymbol(fill.symbol().value());
+        result.setSide(toJsonSide(fill.side()));
+        result.setQuantity(fill.quantity());
+        result.setPrice(fill.price());
+
+        return result;
+    }
+
     public Interval toInterval(JsonInterval interval) {
         return switch (interval) {
             case MINUTES_1 -> Interval.MINUTES_1;
@@ -177,6 +265,20 @@ public class JsonConverter {
             case SGD -> JsonCurrency.SGD;
             case SEK -> JsonCurrency.SEK;
             case KRW -> JsonCurrency.KRW;
+        };
+    }
+
+    public Side toSide(JsonSide side) {
+        return switch (side) {
+            case BUY -> Side.BUY;
+            case SELL -> Side.SELL;
+        };
+    }
+
+    public JsonSide toJsonSide(Side side) {
+        return switch (side) {
+            case BUY -> JsonSide.BUY;
+            case SELL -> JsonSide.SELL;
         };
     }
 
