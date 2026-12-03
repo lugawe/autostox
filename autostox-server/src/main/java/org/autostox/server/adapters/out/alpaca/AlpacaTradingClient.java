@@ -66,6 +66,8 @@ public class AlpacaTradingClient {
     @CacheResult(cacheName = "instruments")
     public List<Instrument> getInstruments() {
         log.info("Alpaca API: Request tradable assets");
+        // TODO: Wait for an SDK update. alpaca-java 0.2.1 fails on asset attributes it does not know yet
+        // (e.g. has_options_extended_hours), so searching instruments currently fails with a provider error.
         List<Assets> result =
                 AlpacaCalls.call(() -> assets.getV2Assets("active", AssetClass.US_EQUITY.getValue(), null, null));
         return result.stream().<Instrument>map(alpacaConverter::toAsset).toList();
