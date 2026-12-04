@@ -1,5 +1,6 @@
 package org.autostox.server.adapters.out.alpaca;
 
+import java.time.Duration;
 import java.util.Map;
 import java.util.concurrent.ConcurrentHashMap;
 
@@ -11,6 +12,7 @@ import markets.alpaca.client.AlpacaClientFactory;
 import markets.alpaca.client.AlpacaCredentials;
 import markets.alpaca.client.ws.AlpacaStockStream;
 import markets.alpaca.client.ws.AlpacaStreamEnvironment;
+import markets.alpaca.client.ws.AlpacaStreamReconnectPolicy;
 import markets.alpaca.client.ws.StockSource;
 import markets.alpaca.client.ws.StockStreamListener;
 import markets.alpaca.client.ws.StockSubscription;
@@ -22,24 +24,31 @@ public class AlpacaPriceStream {
 
     private static final Logger log = LoggerFactory.getLogger(AlpacaPriceStream.class);
 
+    private static final AlpacaStreamReconnectPolicy RECONNECT_POLICY = AlpacaStreamReconnectPolicy.builder()
+            .maxAttempts(AlpacaStreamReconnectPolicy.UNLIMITED_ATTEMPTS)
+            .build();
+
+    private static final Duration RETRY_INITIAL_BACKOFF = Duration.ofSeconds(1);
+    private static final Duration RETRY_MAX_BACKOFF = Duration.ofMinutes(1);
+
     private final BroadcastProcessor<StockTrade> trades = BroadcastProcessor.create();
-    private final Map<Symbol, Multi<StockTrade>> streams = new ConcurrentHashMap<>();
+    private final Map<Symbol, Multi<StockTrade>> tradeStreams = new ConcurrentHashMap<>();
     private final Map<Symbol, Integer> connections = new ConcurrentHashMap<>();
 
     private final AlpacaStockStream stream;
 
     public AlpacaPriceStream(AlpacaCredentials credentials, StockSource source) {
         this.stream = AlpacaClientFactory.stockStream(
-                credentials, source, AlpacaStreamEnvironment.PRODUCTION, new Listener());
+                credentials, source, AlpacaStreamEnvironment.PRODUCTION, new Listener(), RECONNECT_POLICY);
     }
 
     public void disconnect() {
-        log.info("Alpaca WebSocket: Disconnect");
+        log.info("Alpaca Price WebSocket: Disconnect");
         stream.close();
     }
 
     public Multi<StockTrade> trades(Symbol symbol) {
-        return streams.computeIfAbsent(symbol, this::open);
+        return tradeStreams.computeIfAbsent(symbol, this::open).onOverflow().dropPreviousItems();
     }
 
     private Multi<StockTrade> open(Symbol symbol) {
@@ -47,8 +56,13 @@ public class AlpacaPriceStream {
                 .deferred(() -> {
                     subscribe(symbol);
                     return trades.filter(trade -> symbol.value().equals(trade.symbol()))
-                            .onOverflow()
-                            .dropPreviousItems();
+                            .onFailure()
+                            .invoke(e -> log.error(
+                                    "Alpaca Price WebSocket: Trade stream for {} failed, resubscribing", symbol, e))
+                            .onFailure()
+                            .retry()
+                            .withBackOff(RETRY_INITIAL_BACKOFF, RETRY_MAX_BACKOFF)
+                            .indefinitely();
                 })
                 .onTermination()
                 .invoke(() -> unsubscribe(symbol))
@@ -59,7 +73,7 @@ public class AlpacaPriceStream {
 
     private void subscribe(Symbol symbol) {
         if (connections.merge(symbol, 1, Integer::sum) == 1) {
-            log.info("Alpaca WebSocket: Subscribe {}", symbol);
+            log.info("Alpaca Price WebSocket: Subscribe trades for {}", symbol);
             stream.subscribe(subscription(symbol));
             stream.connect();
         }
@@ -67,7 +81,7 @@ public class AlpacaPriceStream {
 
     private void unsubscribe(Symbol symbol) {
         if (connections.computeIfPresent(symbol, (_, n) -> n > 1 ? n - 1 : null) == null && !stream.isClosed()) {
-            log.info("Alpaca WebSocket: Unsubscribe {}", symbol);
+            log.info("Alpaca Price WebSocket: Unsubscribe trades for {}", symbol);
             stream.unsubscribe(subscription(symbol));
         }
     }
@@ -82,18 +96,32 @@ public class AlpacaPriceStream {
 
         @Override
         public void onTrade(StockTrade trade) {
-            log.debug("Alpaca WebSocket: Trade for {}", trade.symbol());
+            log.debug("Alpaca Price WebSocket: Trade for {}", trade.symbol());
             trades.onNext(trade);
         }
 
         @Override
+        public void onDisconnected(int code, String reason, boolean willReconnect) {
+            if (willReconnect) {
+                log.warn("Alpaca Price WebSocket: Disconnected {} {}", code, reason);
+            } else {
+                log.error("Alpaca Price WebSocket: Disconnected {} {}, no reconnect", code, reason);
+            }
+        }
+
+        @Override
         public void onReconnecting(int attempt) {
-            log.warn("Alpaca WebSocket: Reconnecting (attempt {})", attempt);
+            log.warn("Alpaca Price WebSocket: Reconnecting (attempt {})", attempt);
+        }
+
+        @Override
+        public void onReconnected() {
+            log.info("Alpaca Price WebSocket: Reconnected");
         }
 
         @Override
         public void onError(int code, String message) {
-            log.error("Alpaca WebSocket: Error {} {}", code, message);
+            log.error("Alpaca Price WebSocket: Error {} {}", code, message);
         }
     }
 }

@@ -1,5 +1,6 @@
 package org.autostox.server.adapters.out.alpaca;
 
+import java.time.Duration;
 import java.util.Set;
 import java.util.concurrent.atomic.AtomicInteger;
 
@@ -7,6 +8,7 @@ import io.smallrye.mutiny.Multi;
 import io.smallrye.mutiny.operators.multi.processors.BroadcastProcessor;
 import markets.alpaca.client.AlpacaClientFactory;
 import markets.alpaca.client.AlpacaCredentials;
+import markets.alpaca.client.ws.AlpacaStreamReconnectPolicy;
 import markets.alpaca.client.ws.AlpacaTradingStream;
 import markets.alpaca.client.ws.TradingEnvironment;
 import markets.alpaca.client.ws.TradingStreamListener;
@@ -19,6 +21,15 @@ public class AlpacaTradeStream {
 
     private static final Logger log = LoggerFactory.getLogger(AlpacaTradeStream.class);
 
+    private static final AlpacaStreamReconnectPolicy RECONNECT_POLICY = AlpacaStreamReconnectPolicy.builder()
+            .maxAttempts(AlpacaStreamReconnectPolicy.UNLIMITED_ATTEMPTS)
+            .build();
+
+    private static final Duration RETRY_INITIAL_BACKOFF = Duration.ofSeconds(1);
+    private static final Duration RETRY_MAX_BACKOFF = Duration.ofMinutes(1);
+
+    private static final int SUBSCRIBER_BUFFER_SIZE = 1024;
+
     private final BroadcastProcessor<TradeUpdate> updates = BroadcastProcessor.create();
     private final AtomicInteger connections = new AtomicInteger();
 
@@ -26,7 +37,7 @@ public class AlpacaTradeStream {
     private final Multi<TradeUpdate> updateStream;
 
     public AlpacaTradeStream(AlpacaCredentials credentials, TradingEnvironment environment) {
-        this.stream = AlpacaClientFactory.tradingStream(credentials, environment, new Listener());
+        this.stream = AlpacaClientFactory.tradingStream(credentials, environment, new Listener(), RECONNECT_POLICY);
         this.updateStream = open();
     }
 
@@ -36,15 +47,19 @@ public class AlpacaTradeStream {
     }
 
     public Multi<TradeUpdate> updates() {
-        return updateStream;
+        return updateStream.onOverflow().buffer(SUBSCRIBER_BUFFER_SIZE);
     }
 
     private Multi<TradeUpdate> open() {
-        // Unlike prices, no update may be dropped, since it may carry a fill.
         return Multi.createFrom()
                 .deferred(() -> {
                     subscribe();
-                    return updates;
+                    return updates.onFailure()
+                            .invoke(e -> log.error("Alpaca Trading WebSocket: Update stream failed, resubscribing", e))
+                            .onFailure()
+                            .retry()
+                            .withBackOff(RETRY_INITIAL_BACKOFF, RETRY_MAX_BACKOFF)
+                            .indefinitely();
                 })
                 .onTermination()
                 .invoke(this::unsubscribe)
@@ -86,8 +101,22 @@ public class AlpacaTradeStream {
         }
 
         @Override
+        public void onDisconnected(int code, String reason, boolean willReconnect) {
+            if (willReconnect) {
+                log.warn("Alpaca Trading WebSocket: Disconnected {} {}", code, reason);
+            } else {
+                log.error("Alpaca Trading WebSocket: Disconnected {} {}, no reconnect", code, reason);
+            }
+        }
+
+        @Override
         public void onReconnecting(int attempt) {
             log.warn("Alpaca Trading WebSocket: Reconnecting (attempt {})", attempt);
+        }
+
+        @Override
+        public void onReconnected() {
+            log.info("Alpaca Trading WebSocket: Reconnected");
         }
 
         @Override
