@@ -7,6 +7,7 @@ import java.util.concurrent.ConcurrentHashMap;
 import org.autostox.core.domain.instrument.Symbol;
 
 import io.smallrye.mutiny.Multi;
+import io.smallrye.mutiny.infrastructure.Infrastructure;
 import io.smallrye.mutiny.operators.multi.processors.BroadcastProcessor;
 import markets.alpaca.client.AlpacaClientFactory;
 import markets.alpaca.client.AlpacaCredentials;
@@ -20,9 +21,9 @@ import markets.alpaca.client.ws.model.StockTrade;
 import org.slf4j.Logger;
 import org.slf4j.LoggerFactory;
 
-public class AlpacaPriceStream {
+public class AlpacaMarketDataStream {
 
-    private static final Logger log = LoggerFactory.getLogger(AlpacaPriceStream.class);
+    private static final Logger log = LoggerFactory.getLogger(AlpacaMarketDataStream.class);
 
     private static final AlpacaStreamReconnectPolicy RECONNECT_POLICY = AlpacaStreamReconnectPolicy.builder()
             .maxAttempts(AlpacaStreamReconnectPolicy.UNLIMITED_ATTEMPTS)
@@ -31,24 +32,29 @@ public class AlpacaPriceStream {
     private static final Duration RETRY_INITIAL_BACKOFF = Duration.ofSeconds(1);
     private static final Duration RETRY_MAX_BACKOFF = Duration.ofMinutes(1);
 
+    private final Map<Symbol, Integer> subscribers = new ConcurrentHashMap<>();
+
     private final BroadcastProcessor<StockTrade> trades = BroadcastProcessor.create();
     private final Map<Symbol, Multi<StockTrade>> tradeStreams = new ConcurrentHashMap<>();
-    private final Map<Symbol, Integer> connections = new ConcurrentHashMap<>();
 
     private final AlpacaStockStream stream;
 
-    public AlpacaPriceStream(AlpacaCredentials credentials, StockSource source) {
+    public AlpacaMarketDataStream(AlpacaCredentials credentials, StockSource source) {
         this.stream = AlpacaClientFactory.stockStream(
                 credentials, source, AlpacaStreamEnvironment.PRODUCTION, new Listener(), RECONNECT_POLICY);
     }
 
-    public void disconnect() {
-        log.info("Alpaca Price WebSocket: Disconnect");
+    public void close() {
+        log.info("Alpaca Market Data WebSocket: Close");
         stream.close();
     }
 
     public Multi<StockTrade> trades(Symbol symbol) {
-        return tradeStreams.computeIfAbsent(symbol, this::open).onOverflow().dropPreviousItems();
+        return tradeStreams
+                .computeIfAbsent(symbol, this::open)
+                .onOverflow()
+                .dropPreviousItems()
+                .emitOn(Infrastructure.getDefaultWorkerPool());
     }
 
     private Multi<StockTrade> open(Symbol symbol) {
@@ -58,7 +64,9 @@ public class AlpacaPriceStream {
                     return trades.filter(trade -> symbol.value().equals(trade.symbol()))
                             .onFailure()
                             .invoke(e -> log.error(
-                                    "Alpaca Price WebSocket: Trade stream for {} failed, resubscribing", symbol, e))
+                                    "Alpaca Market Data WebSocket: Trade stream for {} failed, resubscribing",
+                                    symbol,
+                                    e))
                             .onFailure()
                             .retry()
                             .withBackOff(RETRY_INITIAL_BACKOFF, RETRY_MAX_BACKOFF)
@@ -71,17 +79,17 @@ public class AlpacaPriceStream {
                 .toAllSubscribers();
     }
 
-    private void subscribe(Symbol symbol) {
-        if (connections.merge(symbol, 1, Integer::sum) == 1) {
-            log.info("Alpaca Price WebSocket: Subscribe trades for {}", symbol);
+    private synchronized void subscribe(Symbol symbol) {
+        if (subscribers.merge(symbol, 1, Integer::sum) == 1) {
+            log.info("Alpaca Market Data WebSocket: Subscribe trades for {}", symbol);
             stream.subscribe(subscription(symbol));
             stream.connect();
         }
     }
 
-    private void unsubscribe(Symbol symbol) {
-        if (connections.computeIfPresent(symbol, (_, n) -> n > 1 ? n - 1 : null) == null && !stream.isClosed()) {
-            log.info("Alpaca Price WebSocket: Unsubscribe trades for {}", symbol);
+    private synchronized void unsubscribe(Symbol symbol) {
+        if (subscribers.computeIfPresent(symbol, (_, n) -> n > 1 ? n - 1 : null) == null && !stream.isClosed()) {
+            log.info("Alpaca Market Data WebSocket: Unsubscribe trades for {}", symbol);
             stream.unsubscribe(subscription(symbol));
         }
     }
@@ -96,32 +104,32 @@ public class AlpacaPriceStream {
 
         @Override
         public void onTrade(StockTrade trade) {
-            log.debug("Alpaca Price WebSocket: Trade for {}", trade.symbol());
+            log.debug("Alpaca Market Data WebSocket: Trade for {}", trade.symbol());
             trades.onNext(trade);
         }
 
         @Override
         public void onDisconnected(int code, String reason, boolean willReconnect) {
             if (willReconnect) {
-                log.warn("Alpaca Price WebSocket: Disconnected {} {}", code, reason);
+                log.warn("Alpaca Market Data WebSocket: Disconnected {} {}", code, reason);
             } else {
-                log.error("Alpaca Price WebSocket: Disconnected {} {}, no reconnect", code, reason);
+                log.error("Alpaca Market Data WebSocket: Disconnected {} {}, no reconnect", code, reason);
             }
         }
 
         @Override
         public void onReconnecting(int attempt) {
-            log.warn("Alpaca Price WebSocket: Reconnecting (attempt {})", attempt);
+            log.warn("Alpaca Market Data WebSocket: Reconnecting (attempt {})", attempt);
         }
 
         @Override
         public void onReconnected() {
-            log.info("Alpaca Price WebSocket: Reconnected");
+            log.info("Alpaca Market Data WebSocket: Reconnected");
         }
 
         @Override
         public void onError(int code, String message) {
-            log.error("Alpaca Price WebSocket: Error {} {}", code, message);
+            log.error("Alpaca Market Data WebSocket: Error {} {}", code, message);
         }
     }
 }

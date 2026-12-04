@@ -43,7 +43,7 @@ public class AlpacaMarketDataClient {
     private final StockApi stocks;
     private final StockHistoricalFeed historicalFeed;
     private final StockLatestFeed latestFeed;
-    private final AlpacaPriceStream priceStream;
+    private final AlpacaMarketDataStream marketDataStream;
 
     @Inject
     public AlpacaMarketDataClient(
@@ -58,12 +58,12 @@ public class AlpacaMarketDataClient {
         this.stocks = stocks;
         this.historicalFeed = historicalFeed;
         this.latestFeed = latestFeed;
-        this.priceStream = new AlpacaPriceStream(credentials, stockSource);
+        this.marketDataStream = new AlpacaMarketDataStream(credentials, stockSource);
     }
 
     @PreDestroy
-    public void disconnect() {
-        this.priceStream.disconnect();
+    public void close() {
+        marketDataStream.close();
     }
 
     @CacheResult(cacheName = "candles")
@@ -84,8 +84,8 @@ public class AlpacaMarketDataClient {
         return alpacaConverter.toQuote(symbol, snapshot);
     }
 
-    public Multi<StockTrade> streamTrades(Symbol symbol) {
-        return priceStream.trades(symbol);
+    public Multi<StockTrade> trades(Symbol symbol) {
+        return marketDataStream.trades(symbol);
     }
 
     private CandleSeries fetchCandleSeries(Symbol symbol, CandleQuery query) {

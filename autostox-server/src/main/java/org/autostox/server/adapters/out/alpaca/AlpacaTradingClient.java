@@ -38,7 +38,7 @@ public class AlpacaTradingClient {
     private final AccountsApi accounts;
     private final PositionsApi positions;
     private final OrdersApi orders;
-    private final AlpacaTradeStream tradeStream;
+    private final AlpacaTradingStream tradingStream;
 
     @Inject
     public AlpacaTradingClient(
@@ -55,12 +55,12 @@ public class AlpacaTradingClient {
         this.accounts = accounts;
         this.positions = positions;
         this.orders = orders;
-        this.tradeStream = new AlpacaTradeStream(credentials, environment);
+        this.tradingStream = new AlpacaTradingStream(credentials, environment);
     }
 
     @PreDestroy
-    public void disconnect() {
-        tradeStream.disconnect();
+    public void close() {
+        tradingStream.close();
     }
 
     @CacheResult(cacheName = "instruments")
@@ -96,7 +96,7 @@ public class AlpacaTradingClient {
     }
 
     public Multi<Fill> fills() {
-        return tradeStream.updates().onItem().transformToIterable(update -> {
+        return tradingStream.updates().onItem().transformToIterable(update -> {
             // A single malformed update must not terminate the stream for all subscribers.
             try {
                 return alpacaConverter.toFill(update).stream().toList();

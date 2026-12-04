@@ -40,6 +40,6 @@ public class AlpacaMarketDataProvider implements MarketDataProvider {
     @Override
     public Multi<Quote> streamQuotes(Symbol symbol) {
         Quote quote = client.getQuote(symbol);
-        return client.streamTrades(symbol).onItem().scan(() -> quote, converter::applyTrade);
+        return client.trades(symbol).onItem().scan(() -> quote, converter::applyTrade);
     }
 }
