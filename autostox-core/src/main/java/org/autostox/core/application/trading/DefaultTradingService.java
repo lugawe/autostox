@@ -34,7 +34,6 @@ public final class DefaultTradingService implements TradingService {
         this.logger = Objects.requireNonNull(logger);
         this.eventPublisher = Objects.requireNonNull(eventPublisher);
         this.broker = Objects.requireNonNull(broker);
-        this.watchFills();
     }
 
     @Override
@@ -87,9 +86,5 @@ public final class DefaultTradingService implements TradingService {
                 eventPublisher.publish(new FillStreamEndedEvent(UUID.randomUUID(), clock.instant(), error));
             }
         });
-    }
-
-    private void watchFills() {
-        broker.fills().subscribe(new FillEventSubscriber(clock, logger, eventPublisher));
     }
 }
